@@ -29,6 +29,13 @@ button.link{background:none;border:0;color:var(--blauw-d);font:14px Roboto,Arial
 .adres{font-weight:500;margin:0 0 12px;font-size:15px}
 .klein{font-size:12px;color:#666;line-height:1.45;margin-top:8px}
 .verborgen{display:none}
+h1.kop-melding{font-weight:500;font-size:26px;margin-bottom:18px}
+.oorzaken{font-size:15px;line-height:1.6;margin:0 0 6px}
+.oorzaken p{margin:0}.oorzaken ul{margin:4px 0;padding-left:18px}
+.oorzaken a{color:var(--tekst);font-weight:500}
+.terugknop{display:flex;align-items:center;gap:16px;background:none;border:0;padding:0;margin-top:28px;font:500 15px Roboto,Arial,sans-serif;color:var(--tekst);cursor:pointer;text-align:left}
+.terugknop:hover .pijl-rond circle{fill:var(--blauw-d)}
+.pijl-rond{flex:0 0 40px;height:40px}
 </style>
 </head>
 <body>
@@ -77,10 +84,19 @@ button.link{background:none;border:0;color:var(--blauw-d);font:14px Roboto,Arial
 
   <!-- Melding: geen profiel mogelijk -->
   <div id="geenProfiel" class="verborgen">
-    <h2 style="margin-bottom:10px">Er is helaas geen Duurzaamheidsprofiel beschikbaar voor deze woning</h2>
+    <h1 class="kop-melding">Er is op dit moment helaas geen Duurzaamheidsprofiel beschikbaar voor deze woning</h1>
     <p class="adres" id="adresTekst2"></p>
-    <p class="melding" id="geenProfielTekst"></p>
-    <button class="knop" type="button" id="terug2">Opnieuw proberen</button>
+    <div id="geenProfielAlgemeen" class="oorzaken">
+      <p>Dat kan verschillende oorzaken hebben:</p>
+      <ul>
+        <li>De woning is nog niet opgeleverd, of recentelijk</li>
+        <li>De woning is onderdeel van een <a href="../vve/" target="_blank" rel="noopener">VvE</a></li>
+        <li>Het betreft een huurwoning of een bedrijfspand</li>
+      </ul>
+      <p>Probeer het nog een keer met een ander adres.</p>
+    </div>
+    <p class="oorzaken" id="geenProfielTekst"></p>
+    <button class="terugknop" type="button" id="terug2"><span class="pijl-rond" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="20" fill="#83C1D0"/><path d="m19.2 27.9-7.5-7.5M19.1 12.9l-7.5 7.5M28.6 20.4H11.6" stroke="#fff" stroke-width="1.4" fill="none"/></svg></span>Opnieuw proberen</button>
   </div>
 
   <!-- Bevestiging -->
@@ -89,7 +105,7 @@ button.link{background:none;border:0;color:var(--blauw-d);font:14px Roboto,Arial
     <p class="melding">Het rapport is geopend in een nieuw venster. Kies daar <strong>Opslaan als PDF</strong> of <strong>Afdrukken</strong>.</p>
     <p class="melding" id="popupMelding"></p>
     <button class="knop" type="button" id="opnieuwOpenen">Rapport opnieuw openen</button>
-    <button class="link" type="button" id="terug3">Een ander Duurzaamheidsprofiel downloaden</button>
+    <button class="terugknop" type="button" id="terug3"><span class="pijl-rond" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="20" fill="#83C1D0"/><path d="m19.2 27.9-7.5-7.5M19.1 12.9l-7.5 7.5M28.6 20.4H11.6" stroke="#fff" stroke-width="1.4" fill="none"/></svg></span>Een ander Duurzaamheidsprofiel downloaden</button>
   </div>
 </div>
 
@@ -147,8 +163,7 @@ const CONFIG = {
 
   teksten: {
     appartement: 'Volgens onze gegevens is deze woning onderdeel van een appartementencomplex en/of een vereniging van eigenaren (VvE). Voor dit type woningen kunnen we helaas geen Duurzaamheidsprofiel afgeven. Je kunt een duurzaamheidsadviseur inschakelen voor een passend rapport. Stuur voor meer informatie een e-mail naar info@duurzaamheidsprofiel.nl.',
-    zakelijk: 'Volgens onze gegevens is dit een zakelijk pand. Voor dit type pand kunnen we helaas geen Duurzaamheidsprofiel afgeven. Je kunt een duurzaamheidsadviseur inschakelen voor een passend rapport. Stuur voor meer informatie een e-mail naar info@duurzaamheidsprofiel.nl.',
-    nietGevonden: 'Dit adres is niet gevonden in de Basisregistratie Adressen en Gebouwen. Controleer de postcode en het huisnummer.'
+    zakelijk: 'Volgens onze gegevens is dit een zakelijk pand. Voor dit type pand kunnen we helaas geen Duurzaamheidsprofiel afgeven. Je kunt een duurzaamheidsadviseur inschakelen voor een passend rapport. Stuur voor meer informatie een e-mail naar info@duurzaamheidsprofiel.nl.'
   }
 };
 
@@ -217,8 +232,18 @@ async function bepaalWoningtype(pand) {
     String(f.properties.gebruiksdoel || '').includes('woonfunctie') &&
     gedeeldeWand(g, f.geometry, lat0) > 2);
   if (buren.length === 0) return 'vrijstaand';
-  if (buren.length === 1) return '2o1k';
-  return 'tussen';
+  if (buren.length >= 2) return 'tussen';
+  // Eén buurpand: hoekwoning als dat buurpand zelf ook nog aan een andere woning vastzit, anders 2-onder-1-kap
+  const bg = buren[0].geometry, bpts = ringen(bg)[0];
+  const blons = bpts.map(p => p[0]), blats = bpts.map(p => p[1]);
+  const bbb = [Math.min(...blons) - e, Math.min(...blats) - e, Math.max(...blons) + e, Math.max(...blats) + e].join(',');
+  const d2 = await haalJson(`${PDOK_BAG}/pand/items?f=json&limit=50&bbox=${bbb}`);
+  const verder = (d2.features || []).filter(f =>
+    f.properties.identificatie !== buren[0].properties.identificatie &&
+    f.properties.identificatie !== pand.properties.identificatie &&
+    String(f.properties.gebruiksdoel || '').includes('woonfunctie') &&
+    gedeeldeWand(bg, f.geometry, lat0) > 2);
+  return verder.length ? 'hoek' : '2o1k';
 }
 
 async function haalWoning(pc, nr, toev) {
@@ -240,6 +265,8 @@ async function haalWoning(pc, nr, toev) {
     rd: rd ? [parseFloat(rd[1]), parseFloat(rd[2])] : null,
     woningtype: 'tussen', label: ''
   };
+  const pandStatus = pand ? String(pand.properties.status || '') : '';
+  if (pand && (!/^(Pand in gebruik|Verbouwing pand)/.test(pandStatus) || (w.bouwjaar || 0) > new Date().getFullYear())) return { fout: 'nietBeschikbaar', woning: w };
   if (!w.gebruiksdoel.includes('woonfunctie')) return { fout: 'zakelijk', woning: w };
   if (w.aantalVbo > 1) return { fout: 'appartement', woning: w };
   if (pand) { try { w.woningtype = await bepaalWoningtype(pand); } catch (e) { /* handmatig kiezen */ } }
@@ -457,10 +484,13 @@ $('stap1').addEventListener('submit', async e => {
   const knop = $('zoekKnop'); knop.disabled = true; knop.textContent = 'Bezig...';
   try {
     const res = await haalWoning(pc, nr, toev);
-    if (res.fout === 'nietGevonden') { $('melding1').textContent = CONFIG.teksten.nietGevonden; return; }
     if (res.fout) {
-      $('adresTekst2').textContent = adresRegel1(res.woning) + ', ' + adresRegel2(res.woning);
-      $('geenProfielTekst').textContent = CONFIG.teksten[res.fout];
+      // Appartement/zakelijk: specifieke tekst uit de database; overige gevallen: algemene melding met oorzaken
+      const specifiek = CONFIG.teksten[res.fout] && (res.fout === 'appartement' || res.fout === 'zakelijk');
+      $('adresTekst2').textContent = res.woning ? adresRegel1(res.woning) + ', ' + adresRegel2(res.woning) : '';
+      $('geenProfielTekst').textContent = specifiek ? CONFIG.teksten[res.fout] : '';
+      $('geenProfielTekst').classList.toggle('verborgen', !specifiek);
+      $('geenProfielAlgemeen').classList.toggle('verborgen', !!specifiek);
       toon('geenProfiel'); return;
     }
     woning = res.woning;

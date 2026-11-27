@@ -23,6 +23,8 @@ Het rapport zegt zelf: "een vrijstaande woning heeft meer buitenmuren en glas da
 
 Haagdijk 146, Breda (2011, 89 m², type "Appartement") kreeg een volledig rapport met dezelfde tabel. Volgens de bouwbesluit-database hoort hier de appartement/VvE-melding te staan. In BAG telt het pand 3 verblijfsobjecten.
 
+Darthuizerberg 1, Amersfoort ("Hoekhuis", label B, 197 m²) kreeg ook een volledig rapport met dezelfde tabel. In BAG staat het als **kantoorfunctie**. Volgens de database hoort hier de melding voor een zakelijk pand te staan.
+
 ## 2. Rekenfouten / inconsistenties
 
 - **Spouwmuur:** € 400 besparing op € 400 investering = 100%, niet 42%. Alle andere rendementen zijn besparing ÷ investering.
@@ -62,6 +64,8 @@ Haagdijk 146, Breda (2011, 89 m², type "Appartement") kreeg een volledig rappor
 
 - Statussen komen per bouwperiode uit de database `Database_bouwbesluit_duurzaamheidsprofiel.xlsx`.
 - De bedragen worden binnen de bandbreedte van de database geschaald op oppervlakte en woningtype. Het rendement is overal besparing ÷ investering.
+- Een onbekend adres of een pand dat nog niet is opgeleverd (BAG-status) geeft de algemene melding met oorzaken.
+- Het woningtype wordt herkend uit aangrenzende woonpanden: tussenwoning, hoekwoning, 2-onder-1-kap of vrijstaand.
 - Appartementen (meer dan 1 verblijfsobject in het pand) en zakelijke panden (geen woonfunctie) krijgen de melding uit de database.
 - Alle tekstfouten en AFM-claims uit dit document zijn aangepast.
 - De leennormtabel staat nog op de waarden uit het oude rapport: **te verifiëren**.
