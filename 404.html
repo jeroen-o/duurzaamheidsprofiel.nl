@@ -3,16 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>Pagina niet gevonden - Duurzaamheidsprofiel.nl</title>
-<script>
-// De rapport-app (iframe) stuurt het hoofdvenster naar /a/download/<token>.
-// Op statische hosting bestaat dat pad niet: doorsturen naar de rapportserver.
-(function () {
-  var p = window.location.pathname;
-  if (p.indexOf('/a/download/') === 0) {
-    window.location.replace('https://duurzaamheidsprofiel.hypotheekbond.nl' + p + window.location.search);
-  }
-})();
-</script>
 <style>body{font-family:Roboto,Arial,sans-serif;text-align:center;padding:80px 16px;color:#333}a{color:#8db124}</style>
 </head>
 <body>

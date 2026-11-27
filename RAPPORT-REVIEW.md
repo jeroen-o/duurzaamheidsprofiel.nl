@@ -19,6 +19,10 @@ Het rapport zegt zelf: "een vrijstaande woning heeft meer buitenmuren en glas da
 
 **Actie:** controleren of oppervlakte, woningtype en bouwjaar wel in de berekening gaan (of dat er een vaste default-set wordt gebruikt).
 
+## 1b. Kritiek: appartementen krijgen toch een rapport
+
+Haagdijk 146, Breda (2011, 89 m², type "Appartement") kreeg een volledig rapport met dezelfde tabel. Volgens de bouwbesluit-database hoort hier de appartement/VvE-melding te staan. In BAG telt het pand 3 verblijfsobjecten.
+
 ## 2. Rekenfouten / inconsistenties
 
 - **Spouwmuur:** € 400 besparing op € 400 investering = 100%, niet 42%. Alle andere rendementen zijn besparing ÷ investering.
@@ -53,3 +57,11 @@ Het rapport zegt zelf: "een vrijstaande woning heeft meer buitenmuren en glas da
 2. AFM-teksten aanpassen (punt 4), vooral "onafhankelijk".
 3. Leennormtabel en p. 2-tekst gelijktrekken met de actuele regeling.
 4. Tekstcorrecties.
+
+## Opgelost in de eigen generator (`/rapport/`)
+
+- Statussen komen per bouwperiode uit de database `Database_bouwbesluit_duurzaamheidsprofiel.xlsx`.
+- De bedragen worden binnen de bandbreedte van de database geschaald op oppervlakte en woningtype. Het rendement is overal besparing ÷ investering.
+- Appartementen (meer dan 1 verblijfsobject in het pand) en zakelijke panden (geen woonfunctie) krijgen de melding uit de database.
+- Alle tekstfouten en AFM-claims uit dit document zijn aangepast.
+- De leennormtabel staat nog op de waarden uit het oude rapport: **te verifiëren**.
