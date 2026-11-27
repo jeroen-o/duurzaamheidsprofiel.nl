@@ -36,6 +36,9 @@ h1.kop-melding{font-weight:500;font-size:26px;margin-bottom:18px}
 .terugknop{display:flex;align-items:center;gap:16px;background:none;border:0;padding:0;margin-top:28px;font:500 15px Roboto,Arial,sans-serif;color:var(--tekst);cursor:pointer;text-align:left}
 .terugknop:hover .pijl-rond circle{fill:var(--blauw-d)}
 .pijl-rond{flex:0 0 40px;height:40px}
+.aangeboden{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:12px;color:#666}
+.aangeboden img{max-height:32px;max-width:120px;object-fit:contain}
+.aangeboden strong{display:block;color:var(--tekst);font-size:13px;font-weight:500}
 </style>
 </head>
 <body>
@@ -51,6 +54,7 @@ h1.kop-melding{font-weight:500;font-size:26px;margin-bottom:18px}
     </div>
     <div id="melding1" class="melding fout" role="alert"></div>
     <button class="knop" id="zoekKnop" type="submit">Download rapport</button>
+    <div id="aangeboden" class="aangeboden verborgen"></div>
   </form>
 
   <!-- Stap 2: gegevens controleren -->
@@ -69,7 +73,7 @@ h1.kop-melding{font-weight:500;font-size:26px;margin-bottom:18px}
           <option value="2o1k">2-onder-1-kap</option>
           <option value="vrijstaand">Vrijstaand</option>
         </select></div>
-      <div><label class="l" for="label">Energielabel</label>
+      <div><label class="l" for="label">Energielabel <span id="labelIndicatie" style="color:#8DB124"></span></label>
         <select id="label">
           <option value="">Onbekend</option>
           <option>A++++</option><option>A+++</option><option>A++</option><option>A+</option>
@@ -79,7 +83,7 @@ h1.kop-melding{font-weight:500;font-size:26px;margin-bottom:18px}
     <div id="melding2" class="melding fout" role="alert"></div>
     <button class="knop" id="rapportKnop" type="submit">Download rapport</button>
     <button class="link" type="button" id="terug">Ander adres</button>
-    <p class="klein">Gegevens uit de Basisregistratie Adressen en Gebouwen (BAG). Het type woning is afgeleid uit aangrenzende panden. Pas aan als het niet klopt.</p>
+    <p class="klein">Gegevens uit de Basisregistratie Adressen en Gebouwen (BAG). Het type woning is afgeleid uit aangrenzende panden. Het energielabel is een indicatie op basis van het bouwjaar. Pas aan als het niet klopt.</p>
   </form>
 
   <!-- Melding: geen profiel mogelijk -->
@@ -133,6 +137,20 @@ const CONFIG = {
     { tot: 9999, naam: 'Na 2010',   s: 'AAAAMMMM' }
   ],
 
+  // Indicatief energielabel per bouwjaar, afgeleid uit de aanscherping van de bouwbesluit-eisen
+  // (isolatie-eisen 1975/1992, EPC 1995-2015, BENG 2021). Alleen een indicatie: het echte label staat op ep-online.nl.
+  labelPerBouwjaar: [
+    { tot: 1930, label: 'G' },
+    { tot: 1959, label: 'F' },
+    { tot: 1974, label: 'E' },
+    { tot: 1982, label: 'D' },
+    { tot: 1991, label: 'C' },
+    { tot: 2005, label: 'B' },
+    { tot: 2014, label: 'A' },
+    { tot: 2020, label: 'A+' },
+    { tot: 9999, label: 'A+++' }
+  ],
+
   // Bedragen per maatregel (Blad1, A18:D26), incl. btw.
   // schaal bepaalt waar binnen de bandbreedte de woning valt (kleine → grote woning).
   maatregelen: [
@@ -173,7 +191,36 @@ const PDOK_BAG = 'https://api.pdok.nl/kadaster/bag/ogc/v2/collections';
 const $ = id => document.getElementById(id);
 const eur = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const STATUS = { M: 'mogelijk', A: 'aanwezig', N: 'niet' };
-let woning = null, rapportHtml = null;
+let woning = null, rapportHtml = null, labelAangepast = false;
+function indicatiefLabel(bouwjaar) { const r = CONFIG.labelPerBouwjaar.find(x => (bouwjaar || 0) <= x.tot); return bouwjaar && r ? r.label : ''; }
+function zetIndicatiefLabel() {
+  if (labelAangepast) return;
+  const l = indicatiefLabel(parseInt($('bouwjaar').value, 10));
+  $('label').value = l;
+  $('labelIndicatie').textContent = l ? '(indicatief)' : '';
+}
+
+/* ---------- Adviseur (white-label) ----------
+   Gegevens komen uit de iframe-URL: na # (aanbevolen) of na ?.
+   Sleutels: naam, kantoor, logo, url, email, tel                      */
+function leesAdviseur() {
+  const bron = new URLSearchParams(location.search);
+  new URLSearchParams(location.hash.slice(1)).forEach((v, k) => bron.set(k, v));
+  const tekst = (k, max) => (bron.get(k) || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+  const a = { naam: tekst('naam', 80), kantoor: tekst('kantoor', 100), url: '', email: '', tel: '', logo: '' };
+  const url = tekst('url', 200);
+  if (url) { try { const u = new URL(/^https?:\/\//i.test(url) ? url : 'https://' + url); if (/^https?:$/.test(u.protocol)) a.url = u.href; } catch (e) {} }
+  const email = tekst('email', 120);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) a.email = email;
+  const tel = tekst('tel', 30);
+  if (/^[+0-9()\s-]{6,}$/.test(tel)) a.tel = tel;
+  const logo = (bron.get('logo') || '').trim();
+  if (/^https:\/\/[^\s"'<>]+$/i.test(logo) || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(logo)) a.logo = logo;
+  a.actief = !!(a.kantoor || a.naam);
+  return a;
+}
+const ADVISEUR = leesAdviseur();
+const urlKort = u => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
 
 function toon(id) { ['stap1', 'stap2', 'geenProfiel', 'klaar'].forEach(s => $(s).classList.toggle('verborgen', s !== id)); meldHoogte(); }
 function meldHoogte() { try { if (window.parent !== window) window.parent.postMessage({ height: document.body.scrollHeight }, '*'); } catch (e) {} }
@@ -326,7 +373,16 @@ function maakRapport(w) {
   const datum = new Date().toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const a1 = esc(adresRegel1(w)), a2 = esc(adresRegel2(w));
   const totaal = 6;
-  const voet = n => `<footer><div>${a1}<br>${a2}</div><div class="mid">${n} van ${totaal}<br>Duurzaamheidsprofiel.nl</div><img src="${basis}logo.png" alt="Duurzaamheidsprofiel"></footer>`;
+  const A = ADVISEUR;
+  const voet = n => `<footer><div>${a1}<br>${a2}</div><div class="mid">${n} van ${totaal}<br>${A.actief ? 'Aangeboden door ' + esc(A.kantoor || A.naam) : 'Duurzaamheidsprofiel.nl'}</div><img src="${basis}logo.png" alt="Duurzaamheidsprofiel"></footer>`;
+  const contactRegels = [
+    A.naam && A.kantoor ? `<strong>${esc(A.naam)}</strong><br>${esc(A.kantoor)}` : `<strong>${esc(A.kantoor || A.naam)}</strong>`,
+    A.tel ? `Telefoon: <a href="tel:${esc(A.tel.replace(/[^+0-9]/g, ''))}">${esc(A.tel)}</a>` : '',
+    A.email ? `E-mail: <a href="mailto:${esc(A.email)}">${esc(A.email)}</a>` : '',
+    A.url ? `Website: <a href="${esc(A.url)}">${esc(urlKort(A.url))}</a>` : ''
+  ].filter(Boolean).join('<br>');
+  const contactBlok = titel => A.actief ? `<div class="adviseur">${A.logo ? `<img src="${esc(A.logo)}" alt="${esc(A.kantoor || A.naam)}">` : ''}<div><div class="adv-titel">${titel}</div>${contactRegels}</div></div>` : '';
+  const omslagAdviseur = A.actief ? `<div class="omslag-adv">${A.logo ? `<img src="${esc(A.logo)}" alt="">` : ''}<div><span>Aangeboden door</span><strong>${esc(A.kantoor || A.naam)}</strong>${A.kantoor && A.naam ? `<em>${esc(A.naam)}</em>` : ''}</div></div>` : '';
   const foto = w.rd ? `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Actueel_orthoHR&STYLES=&CRS=EPSG:28992&BBOX=${w.rd[0] - 30},${w.rd[1] - 30},${w.rd[0] + 30},${w.rd[1] + 30}&WIDTH=360&HEIGHT=360&FORMAT=image/jpeg` : '';
   const labelKleur = w.label ? (CONFIG.leenruimte.find(r => r.labels.includes(w.label)) || {}).kleur : '#999';
 
@@ -347,7 +403,13 @@ body{margin:0;background:#e9ece4;font-family:Roboto,Arial,sans-serif;color:#1d1d
 .balk button{background:#8DB124;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:500 14px Roboto,Arial,sans-serif;cursor:pointer}
 .pagina{width:210mm;height:297mm;margin:12px auto;background:#fff;position:relative;overflow:hidden;padding:18mm 18mm 26mm;page-break-after:always;break-after:page;box-shadow:0 2px 10px rgba(0,0,0,.12)}
 .pagina:last-child{page-break-after:auto;break-after:auto}
-.omslag{padding:0}.omslag img{width:100%;height:100%;object-fit:cover;display:block}
+.omslag{padding:0}.omslag>img{width:100%;height:100%;object-fit:cover;display:block}
+.omslag-adv{position:absolute;right:12mm;top:36mm;max-width:120mm;background:#fff;border-radius:4mm;padding:5mm 6mm;display:flex;align-items:center;gap:6mm;box-shadow:0 2mm 6mm rgba(0,0,0,.18)}
+.omslag-adv img{max-height:18mm;max-width:55mm;object-fit:contain}
+.omslag-adv span{display:block;font-size:9pt;color:#666}.omslag-adv strong{display:block;font-size:14pt;font-weight:500}.omslag-adv em{display:block;font-style:normal;font-size:10pt;color:#333}
+.adviseur{display:flex;gap:6mm;align-items:center;border:1.5px solid #8DB124;border-radius:4mm;padding:5mm 6mm;margin-top:6mm;font-size:10pt;line-height:1.55}
+.adviseur img{max-height:20mm;max-width:50mm;object-fit:contain;flex:0 0 auto}
+.adviseur a{color:#1d1d1b;text-decoration:none}.adv-titel{font-weight:500;color:#8DB124;margin-bottom:1mm}
 h1{font-family:Rubik,Roboto,Arial,sans-serif;font-weight:500;font-size:22pt;margin:0;line-height:1.15}
 .sub{font-family:Rubik,Roboto,Arial,sans-serif;font-size:17pt;margin:0 0 7mm;font-weight:400}
 h3{font-size:11.5pt;margin:6mm 0 1.5mm;font-weight:500}
@@ -380,7 +442,7 @@ ul{margin:1mm 0 3mm;padding-left:6mm}
 </style></head><body>
 <div class="balk">Duurzaamheidsprofiel ${a1}, ${a2} <button onclick="window.print()">Opslaan als PDF / afdrukken</button></div>
 
-<section class="pagina omslag"><img src="${basis}omslag.jpg" alt="Neem via verduurzamen slim stappen naar: lagere maandlasten, meer wooncomfort, een hogere verkoopprijs en een beter milieu"></section>
+<section class="pagina omslag"><img src="${basis}omslag.jpg" alt="Neem via verduurzamen slim stappen naar: lagere maandlasten, meer wooncomfort, een hogere verkoopprijs en een beter milieu">${omslagAdviseur}</section>
 
 <section class="pagina">
 <h1>Inleiding</h1><p class="sub">Duurzaamheidsprofiel</p>
@@ -390,6 +452,7 @@ ul{margin:1mm 0 3mm;padding-left:6mm}
 <p>Nederland stapt over van aardgas op duurzame energie. Het doel is dat in 2050 alle woningen van het aardgas af zijn. Wie zich daar nu al op voorbereidt, is minder afhankelijk van schommelende energieprijzen.</p>
 <h3>Laat je goed adviseren</h3>
 <p>Dit profiel is een eerste indicatie, gebaseerd op het bouwjaar van de woning en de bouwregels die toen golden. Het is geen technische opname. Een installateur of energieadviseur kan vertellen welke maatregelen in jouw woning zinvol zijn. Een financieel adviseur kan je helpen kiezen hoe je de maatregelen financiert: via je hypotheek, een lening van het Nationaal Warmtefonds, je gemeente of een bank.</p>
+${contactBlok('Je adviseur voor dit Duurzaamheidsprofiel')}
 ${voet(1)}</section>
 
 <section class="pagina">
@@ -416,8 +479,8 @@ ${voet(2)}</section>
   <div class="k">Bouwjaar</div><div class="v">${esc(w.bouwjaar || 'onbekend')} <span style="font-weight:400">(periode ${esc(per.naam)})</span></div>
   <div class="k">Woonoppervlakte</div><div class="v">${esc(w.oppervlakte || 'onbekend')} m²</div>
   <div class="k">Type woning</div><div class="v">${esc(TYPENAAM[w.woningtype])}</div></div>
- <div><div class="k" style="margin-top:0">Energielabel</div><div><span class="lbl" style="background:${labelKleur}">${esc(w.label || 'onbekend')}</span></div>
-  <p style="font-size:8.5pt;margin-top:3mm">Het energielabel loopt van A++++ (zeer zuinig) tot G (zeer hoog verbruik). Controleer het geregistreerde label op <strong>ep-online.nl</strong>.</p></div>
+ <div><div class="k" style="margin-top:0">${w.labelIndicatief ? 'Indicatief energielabel' : 'Energielabel'}</div><div><span class="lbl" style="background:${labelKleur}">${esc(w.label || 'onbekend')}</span></div>
+  <p style="font-size:8.5pt;margin-top:3mm">${w.labelIndicatief ? 'Dit is geen officieel energielabel, maar een indicatie op basis van het bouwjaar en de bouwregels uit die periode. ' : ''}Het energielabel loopt van A++++ (zeer zuinig) tot G (zeer hoog verbruik). Controleer het geregistreerde label op <strong>ep-online.nl</strong>.</p></div>
 </div>
 <p>Hieronder zie je welke maatregelen voor deze woning het meest zinvol lijken, op basis van de bouwregels uit de bouwperiode. Je ziet ook wat waarschijnlijk al aanwezig is of niet kán. De bedragen zijn een indicatie en afgestemd op de grootte en het type van de woning.</p>
 <table class="m"><thead><tr><th>Maatregel</th><th></th><th>Rendement</th><th>Besparing p.j.</th><th>Investering (incl. btw)</th></tr></thead><tbody>${tabel}</tbody></table>
@@ -451,14 +514,14 @@ ${voet(5)}</section>
 
 <section class="pagina">
 <h1>Energielabel maakt meer mogelijk</h1><p class="sub">Voor verduurzaming of aankoop van een duurzaam huis</p>
-<p>Hieronder zie je hoeveel je extra kunt lenen boven de inkomensnorm, afhankelijk van het energielabel. Voor verduurzaming is er meer ruimte bij een ongunstiger label. Bij aankoop kun je meer lenen naarmate de woning zuiniger is. De bovengrens blijft 106% van de marktwaarde.${w.label ? ' De rij van deze woning is gemarkeerd.' : ''}</p>
+<p>Hieronder zie je hoeveel je extra kunt lenen boven de inkomensnorm, afhankelijk van het energielabel. Voor verduurzaming is er meer ruimte bij een ongunstiger label. Bij aankoop kun je meer lenen naarmate de woning zuiniger is. De bovengrens blijft 106% van de marktwaarde.${w.label ? (w.labelIndicatief ? ' De rij die past bij het indicatieve label van deze woning is gemarkeerd; voor de financiering telt het geregistreerde label.' : ' De rij van deze woning is gemarkeerd.') : ''}</p>
 <table class="l"><thead><tr><th style="text-align:left">Energielabel woning</th><th>Extra bedrag voor<br>energiebesparende maatregelen</th><th>Extra bedrag voor aankoop t.o.v.<br>een woning met label E, F of G</th></tr></thead><tbody>${leen}</tbody></table>
 <p class="noot" style="text-align:center">* ${esc(CONFIG.leenruimteNoot)}</p>
 <div class="kader">
 <h3 style="margin-top:0">VvE? Zo pak je verduurzaming samen aan</h3>
 <p>Voor een appartement dat onderdeel is van een VvE geven we geen Duurzaamheidsprofiel af. Sommige maatregelen kun je zelf nemen, maar de grotere klussen pak je samen aan. Breng als vereniging eerst in kaart welke maatregelen mogelijk zijn en regel daarna de financiering. Een procesbegeleider kan helpen een duurzame verbouwing te organiseren. Een VvE kan financieren uit het reservefonds, met een Energiebespaarlening (zie pagina 4) of met subsidie, zoals de SVVE-regeling voor isolatie en procesbegeleiding.</p>
 </div>
-<p class="disc"><strong>Disclaimer.</strong> Dit Duurzaamheidsprofiel is een indicatie op basis van openbare gegevens uit de Basisregistratie Adressen en Gebouwen (BAG), het bouwjaar van de woning en de bouwregels uit die periode. Het is geen energielabel, bouwkundige keuring of financieel advies. Aan dit rapport kunnen geen rechten worden ontleend. Bedragen, regelingen en leennormen zijn indicatief met peildatum ${esc(CONFIG.peildatum)} en kunnen wijzigen. Rapport opgesteld op ${datum}. Luchtfoto: PDOK / Beeldmateriaal Nederland.</p>
+<p class="disc"><strong>Disclaimer.</strong> Dit Duurzaamheidsprofiel is een indicatie op basis van openbare gegevens uit de Basisregistratie Adressen en Gebouwen (BAG), het bouwjaar van de woning en de bouwregels uit die periode. Het is geen energielabel, bouwkundige keuring of financieel advies. Aan dit rapport kunnen geen rechten worden ontleend. Bedragen, regelingen en leennormen zijn indicatief met peildatum ${esc(CONFIG.peildatum)} en kunnen wijzigen. Rapport opgesteld op ${datum}.${A.actief ? ' Dit rapport wordt aangeboden door ' + esc(A.kantoor || A.naam) + '. De contactgegevens van de aanbieder worden door Duurzaamheidsprofiel.nl niet gecontroleerd.' : ''} Luchtfoto: PDOK / Beeldmateriaal Nederland.</p>
 ${voet(6)}</section>
 </body></html>`;
 }
@@ -498,7 +561,7 @@ $('stap1').addEventListener('submit', async e => {
     $('bouwjaar').value = woning.bouwjaar || '';
     $('oppervlakte').value = woning.oppervlakte || '';
     $('woningtype').value = woning.woningtype;
-    $('label').value = '';
+    labelAangepast = false; zetIndicatiefLabel();
     toon('stap2');
   } catch (err) {
     $('melding1').textContent = 'De woninggegevens konden niet worden opgehaald. Probeer het later opnieuw.';
@@ -512,13 +575,15 @@ $('stap2').addEventListener('submit', e => {
   $('melding2').textContent = '';
   if (!(bj >= 1500 && bj <= jaar + 2)) { $('melding2').textContent = 'Vul een geldig bouwjaar in.'; return; }
   if (!(opp >= 15 && opp <= 2000)) { $('melding2').textContent = 'Vul een geldige woonoppervlakte in.'; return; }
-  Object.assign(woning, { bouwjaar: bj, oppervlakte: opp, woningtype: $('woningtype').value, label: $('label').value });
+  Object.assign(woning, { bouwjaar: bj, oppervlakte: opp, woningtype: $('woningtype').value, label: $('label').value, labelIndicatief: !labelAangepast && !!$('label').value });
   rapportHtml = maakRapport(woning);
   openRapport();
   toon('klaar');
 });
 
 $('opnieuwOpenen').addEventListener('click', openRapport);
+$('bouwjaar').addEventListener('input', zetIndicatiefLabel);
+$('label').addEventListener('change', () => { labelAangepast = true; $('labelIndicatie').textContent = ''; });
 ['terug', 'terug2', 'terug3'].forEach(id => $(id).addEventListener('click', () => toon('stap1')));
 
 // Velden vooraf invullen via de URL (?postal_code=...&house_number=...&house_number_addition=...)
@@ -528,10 +593,15 @@ $('opnieuwOpenen').addEventListener('click', openRapport);
   if (p.get('house_number')) $('huisnummer').value = p.get('house_number');
   if (p.get('house_number_addition')) $('toevoeging').value = p.get('house_number_addition');
 })();
+if (ADVISEUR.actief) {
+  const el = $('aangeboden');
+  el.innerHTML = (ADVISEUR.logo ? `<img src="${esc(ADVISEUR.logo)}" alt="">` : '') + `<div>Aangeboden door<strong>${esc(ADVISEUR.kantoor || ADVISEUR.naam)}</strong></div>`;
+  el.classList.remove('verborgen');
+}
 window.addEventListener('load', meldHoogte);
 
 // Voor tests: rekenmodel beschikbaar maken
-window.DZP = { CONFIG, bereken, geometrie, maakRapport, haalWoning };
+window.DZP = { ADVISEUR, CONFIG, bereken, geometrie, maakRapport, haalWoning };
 </script>
 </body>
 </html>
