@@ -23,6 +23,20 @@
 <link rel="stylesheet" href="assets/css/fonts.css">
         <link rel="stylesheet" href="assets/css/website.css">
         <link rel="stylesheet" href="assets/css/page-363990.css">
+<style>
+/* Hero: formulier en illustratie dichter bij elkaar, gecentreerd */
+@media (min-width:1024px){
+  #block-165-3008346{justify-content:center;align-items:center;gap:24px;padding:48px 24px}
+  #block-165-3008346>.col{flex:0 0 auto;width:auto;max-width:none}
+  #block-165-3008346 .col-1 .container{width:auto}
+  #block-165-3008346 .col-2{width:520px;padding-left:0;padding-right:0}
+  #block-165-3008346 .media-2{width:560px;margin-bottom:0;padding-top:0}
+  #block-165-3008346 .media-2:not(.media-4):not([data-ratio]){transform:none}
+}
+@media (min-width:1024px) and (max-width:1199px){#block-165-3008346 .media-2{width:420px}}
+#block-165-3008346 iframe{height:440px;transition:height .2s;display:block}
+@media (max-width:479px){#block-165-3008346 iframe{height:480px}}
+</style>
         <script>
     const LANGUAGE_CODE = 'nl';
 </script>
@@ -440,5 +454,13 @@ if (window.parent !== window) {
         }
     });
 </script>
-    </body>
+    <script>
+// Hoogte van het formulier-iframe volgt de inhoud
+window.addEventListener('message',function(e){
+  var f=document.getElementById('myIframe');
+  if(!f||e.source!==f.contentWindow||!e.data||!e.data.height)return;
+  f.style.height=Math.max(380,e.data.height)+'px';
+});
+</script>
+</body>
 </html>

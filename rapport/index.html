@@ -12,6 +12,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:var(--tekst);font-family:Roboto,Arial,sans-serif}
 .kaart{padding:28px 40px 24px;max-width:520px}
+@media (max-width:480px){.kaart{padding:20px 4px 16px}h1{font-size:24px}}
 h1{font-family:Rubik,Roboto,Arial,sans-serif;font-weight:400;font-size:28px;line-height:1.2;margin:0 0 14px}
 h1 .accent,h2 .accent{color:var(--groen);font-weight:700}
 h2{font-family:Rubik,Roboto,Arial,sans-serif;font-weight:400;font-size:15px;margin:0 0 18px}
@@ -223,7 +224,8 @@ const ADVISEUR = leesAdviseur();
 const urlKort = u => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
 
 function toon(id) { ['stap1', 'stap2', 'geenProfiel', 'klaar'].forEach(s => $(s).classList.toggle('verborgen', s !== id)); meldHoogte(); }
-function meldHoogte() { try { if (window.parent !== window) window.parent.postMessage({ height: document.body.scrollHeight }, '*'); } catch (e) {} }
+function meldHoogte() { try { if (window.parent !== window) window.parent.postMessage({ height: Math.ceil(document.querySelector('.kaart').getBoundingClientRect().height) + 8 }, '*'); } catch (e) {} }
+if (window.ResizeObserver) new ResizeObserver(meldHoogte).observe(document.querySelector('.kaart'));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 async function haalJson(url) {
@@ -391,7 +393,7 @@ function maakRapport(w) {
 
   const leen = CONFIG.leenruimte.map(r => `<tr${w.label && r.labels.includes(w.label) ? ' class="actief"' : ''}><td><span class="pijl" style="background:${r.kleur}">${r.labels.join('&nbsp;&nbsp;&nbsp;')}</span></td><td>${eur.format(r.ebv)}</td><td>${eur.format(r.koop)}</td></tr>`).join('');
 
-  return `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Duurzaamheidsprofiel ${a1} ${a2}</title><base href="${basis}">
+  return `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Duurzaamheidsprofiel ${a1} ${a2}</title><base href="${basis}">
 <style>
 @font-face{font-family:Rubik;src:url(../assets/fonts/rubik/rubik-regular.woff2) format("woff2")}
 @font-face{font-family:Roboto;src:url(../assets/fonts/roboto/roboto-regular.woff2) format("woff2");font-weight:400}
@@ -425,7 +427,7 @@ footer .mid{text-align:center}footer img{height:9mm}
 .lbl{display:inline-block;color:#fff;font-weight:700;padding:1mm 3mm;border-radius:1mm;font-size:11pt}
 table.m{width:100%;border-collapse:collapse;font-size:10pt;margin:3mm 0 2mm}
 table.m th{text-align:left;font-weight:500;border-bottom:1.5px solid #1d1d1b;padding:2mm 1.5mm}
-table.m td{border-bottom:1px solid #ddd;padding:2.6mm 1.5mm}
+table.m td{border-bottom:1px solid #ddd;padding:2.1mm 1.5mm}
 table.m td.ic{width:9mm}table.m tr.aanwezig td,table.m tr.niet td{color:#777}
 .legenda{display:flex;gap:7mm;font-size:8.5pt;color:#555;margin:2mm 0 4mm}.legenda span{display:flex;align-items:center;gap:1.5mm}
 .noot{font-size:8.5pt;color:#555}
@@ -438,9 +440,19 @@ table.l tr.actief td{background:#e3f0c4;font-weight:700}
 .pijl{display:inline-block;color:#fff;font-weight:700;padding:2mm 4mm;width:48mm;clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%)}
 ul{margin:1mm 0 3mm;padding-left:6mm}
 .disc{font-size:7.8pt;color:#666;line-height:1.4;margin-top:4mm}
-@media print{body{background:#fff}.balk{display:none}.pagina{margin:0;box-shadow:none}}
+@media (max-width:600px){.balk-adres{display:none}}
+@media print{body{background:#fff}.balk{display:none}.pagina{margin:0;box-shadow:none;zoom:1!important}}
 </style></head><body>
-<div class="balk">Duurzaamheidsprofiel ${a1}, ${a2} <button onclick="window.print()">Opslaan als PDF / afdrukken</button></div>
+<div class="balk"><span class="balk-adres">Duurzaamheidsprofiel ${a1}, ${a2}</span> <button onclick="window.print()">Opslaan als PDF / afdrukken</button></div>
+<script>
+(function(){ // A4-pagina's passend schalen op smalle schermen; bij afdrukken terug naar 100%
+  var A4 = 210 * 96 / 25.4 + 16;
+  function pas(){ var vw = Math.min(window.innerWidth, (window.visualViewport && window.visualViewport.width) || 1e9, (window.screen && screen.width) || 1e9); var z = Math.min(1, vw / A4); document.querySelectorAll('.pagina').forEach(function(p){ p.style.zoom = z < 1 ? z : ''; }); }
+  window.addEventListener('resize', pas); document.addEventListener('DOMContentLoaded', pas);
+  window.addEventListener('beforeprint', function(){ document.querySelectorAll('.pagina').forEach(function(p){ p.style.zoom = ''; }); });
+  window.addEventListener('afterprint', pas);
+})();
+<\/script>
 
 <section class="pagina omslag"><img src="${basis}omslag.jpg" alt="Neem via verduurzamen slim stappen naar: lagere maandlasten, meer wooncomfort, een hogere verkoopprijs en een beter milieu">${omslagAdviseur}</section>
 
