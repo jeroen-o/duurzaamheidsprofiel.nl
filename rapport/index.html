@@ -121,7 +121,7 @@ h1.kop-melding{font-weight:500;font-size:26px;margin-bottom:18px}
    Pas hier statussen, bedragen en teksten aan. Geen build-stap nodig.
    ===================================================================== */
 const CONFIG = {
-  peildatum: '27-11-2026',
+  peildatum: '28-11-2026',
 
   // Statusmatrix per bouwperiode (Blad1, A1:I11). M = waarschijnlijk mogelijk, A = waarschijnlijk aanwezig, N = niet mogelijk
   // Volgorde: dak, spouw, vloer, glas, zonnepanelen, hrketel, zonneboiler, warmtepomp
@@ -152,21 +152,38 @@ const CONFIG = {
     { tot: 9999, label: 'A+++' }
   ],
 
-  // Bedragen per maatregel (Blad1, A18:D26), incl. btw.
-  // schaal bepaalt waar binnen de bandbreedte de woning valt (kleine → grote woning).
+  // Bedragen per maatregel, incl. btw en installatie, vóór subsidie.
+  // Bron: Milieu Centraal (pagina's bijgewerkt okt-nov 2026), gasprijs € 1,37/m³ (verwachting 2026-2040).
+  // kolom = kolom in de statusmatrix hierboven (0=dak ... 7=warmtepomp).
+  // type: 'woningtype' = bedrag per woningtype | 'perM2' = per m² glas | 'perStuk' = per zonnepaneel
+  //       'schaal' = bandbreedte op woonoppervlakte | 'isolatie' = besparing hangt af van isolatieniveau (bouwjaar)
+  bronBedragen: 'Milieu Centraal (november 2026)',
+  gasprijs: 1.37,
   maatregelen: [
-    { id: 'dak',         naam: 'Isolatie dak',             inv: [1000, 1750],  bes: [150, 350],   schaal: 'dak' },
-    { id: 'spouw',       naam: 'Isolatie spouwmuur',       inv: [1500, 3000],  bes: [150, 450],   schaal: 'gevel' },
-    { id: 'vloer',       naam: 'Isolatie vloer',           inv: [1750, 2500],  bes: [52.5, 200],  schaal: 'vloer' },
-    { id: 'glas',        naam: 'Glasisolatie HR++',        inv: [500, 1000],   bes: [15, 80],     schaal: 'glas' },
-    { id: 'zonnepanelen',naam: 'Zonnepanelen',             inv: [2500, 3000],  bes: [200, 360],   schaal: 'panelen', perAantal: 6 },
-    { id: 'hrketel',     naam: 'HR-ketel',                 inv: [1750, 2250],  bes: [52.5, 180],  schaal: 'woning' },
-    { id: 'zonneboiler', naam: 'Zonneboiler',              inv: [2750, 3250],  bes: [82.5, 260],  schaal: 'woning' },
-    { id: 'warmtepomp',  naam: 'Warmtepomp',               inv: [10000, 20000],bes: [300, 1600],  schaal: 'woning' }
+    { id: 'dak', kolom: 0, naam: 'Isolatie schuin dak', type: 'woningtype',
+      inv: { tussen: 6000, hoek: 6500, '2o1k': 6500, vrijstaand: 10000 }, bes: { tussen: 460, hoek: 480, '2o1k': 510, vrijstaand: 750 } },
+    { id: 'spouw', kolom: 1, naam: 'Isolatie spouwmuur', type: 'woningtype',
+      inv: { tussen: 800, hoek: 1800, '2o1k': 1900, vrijstaand: 2700 }, bes: { tussen: 240, hoek: 575, '2o1k': 575, vrijstaand: 800 } },
+    { id: 'vloer', kolom: 2, naam: 'Isolatie vloer', type: 'woningtype',
+      inv: { tussen: 2150, hoek: 2240, '2o1k': 2900, vrijstaand: 4200 }, bes: { tussen: 110, hoek: 180, '2o1k': 230, vrijstaand: 340 } },
+    // MC: hoekwoning 22 m² hr++-glas in bestaande kozijnen € 4.700; besparing t.o.v. dubbelglas € 90 per jaar
+    { id: 'glas', kolom: 3, naam: 'HR++ glas (bestaande kozijnen)', type: 'perM2', inv: 4700 / 22, bes: 90 / 22, noot: 'Besparing ten opzichte van dubbel glas. Vervang je enkel glas, dan is de besparing ongeveer vier keer zo hoog.' },
+    // MC: 6 panelen € 2.500, besparing € 170 per jaar vanaf 2027 (zonder salderen)
+    { id: 'zonnepanelen', kolom: 4, naam: 'Zonnepanelen', type: 'perStuk', inv: 2500 / 6, bes: 170 / 6, noot: 'Besparing vanaf 2027, na het vervallen van de salderingsregeling.' },
+    // MC: cv-ketel gemiddeld € 2.100 incl. installatie. Besparing: bandbreedte uit eigen database (niet door MC gegeven).
+    { id: 'hrketel', kolom: 5, naam: 'HR-ketel (vervangen)', type: 'schaal', schaal: 'woning', inv: [2100, 2100], bes: [52.5, 180], noot: 'Besparing ten opzichte van een oude, minder zuinige ketel.' },
+    // MC: 3 personen € 4.100 / € 180; 5 personen € 5.800 / € 310
+    { id: 'zonneboiler', kolom: 6, naam: 'Zonneboiler', type: 'schaal', schaal: 'woning', inv: [4100, 5800], bes: [180, 310] },
+    // MC: 4 kW € 6.200 (met nieuwe cv-ketel € 8.300); besparing matig/redelijk/goed geïsoleerd
+    { id: 'hybride', kolom: 7, naam: 'Hybride warmtepomp', type: 'isolatie', inv: 6200, bes: { matig: 480, redelijk: 420, goed: 250 }, noot: 'Met een nieuwe cv-ketel erbij ongeveer € 8.300.' },
+    // MC: buitenunit 8 kW € 12.000; besparing redelijk/goed geïsoleerd (incl. vervallen vastrecht gas)
+    { id: 'warmtepomp', kolom: 7, naam: 'Volledige warmtepomp', type: 'isolatie', inv: 12000, bes: { matig: 1060, redelijk: 1060, goed: 840 }, noot: 'Woningen van vóór 1992 moeten meestal eerst beter geïsoleerd worden. Besparing inclusief het vervallen vastrecht voor gas.' }
   ],
+  // Isolatieniveau naar bouwjaar (Milieu Centraal): tot 1991 matig, 1992-2014 redelijk, vanaf 2015 goed
+  isolatieNiveau: [ { tot: 1991, niveau: 'matig' }, { tot: 2014, niveau: 'redelijk' }, { tot: 9999, niveau: 'goed' } ],
 
   // Bandbreedtes voor de schaalfactor (m²): onder min = onderkant bandbreedte, boven max = bovenkant.
-  schaal: { dak: [40, 110], gevel: [35, 150], vloer: [35, 90], glas: [12, 36], woning: [80, 220] },
+  schaal: { woning: [100, 180] },
   panelen: { min: 4, max: 12, perM2Dak: 0.12 },
 
   // Extra leenruimte boven de inkomensnorm per energielabel (uit het bestaande rapport — TE VERIFIËREN met de actuele regeling).
@@ -344,17 +361,21 @@ function periodeVan(bouwjaar) { return CONFIG.perioden.find(p => (bouwjaar || 0)
 function bereken(w) {
   const geo = geometrie(w), per = periodeVan(w.bouwjaar);
   return CONFIG.maatregelen.map((m, i) => {
-    const status = STATUS[per.s[i]];
-    const r = { id: m.id, naam: m.naam, status };
+    const status = STATUS[per.s[m.kolom]];
+    const r = { id: m.id, naam: m.naam, status, noot: m.noot || '' };
     if (status !== 'mogelijk') return r;
-    if (m.schaal === 'panelen') {
+    const type = ['tussen', 'hoek', '2o1k', 'vrijstaand'].includes(w.woningtype) ? w.woningtype : 'tussen';
+    const niveau = (CONFIG.isolatieNiveau.find(x => (w.bouwjaar || 0) <= x.tot) || {}).niveau || 'redelijk';
+    let inv, bes;
+    if (m.type === 'woningtype') { inv = m.inv[type]; bes = m.bes[type]; }
+    else if (m.type === 'perM2') { const m2 = Math.round(geo.glas); inv = m.inv * m2; bes = m.bes * m2; r.naam = `${m.naam}, ca. ${m2} m²`; }
+    else if (m.type === 'perStuk') {
       const n = Math.max(CONFIG.panelen.min, Math.min(CONFIG.panelen.max, Math.round(geo.dak * CONFIG.panelen.perM2Dak)));
-      const inv = (m.inv[0] + m.inv[1]) / 2 / m.perAantal * n, bes = (m.bes[0] + m.bes[1]) / 2 / m.perAantal * n;
-      Object.assign(r, { naam: `${m.naam} - ${n} stuks`, inv: rond(inv, 25), bes: rond(bes, 5) });
-    } else {
-      const [lo, hi] = CONFIG.schaal[m.schaal], f = clamp01((geo[m.schaal] - lo) / (hi - lo));
-      Object.assign(r, { inv: rond(m.inv[0] + f * (m.inv[1] - m.inv[0]), 25), bes: rond(m.bes[0] + f * (m.bes[1] - m.bes[0]), 5) });
+      inv = m.inv * n; bes = m.bes * n; r.naam = `${m.naam} - ${n} stuks`;
     }
+    else if (m.type === 'isolatie') { inv = m.inv; bes = m.bes[niveau]; }
+    else { const [lo, hi] = CONFIG.schaal[m.schaal], f = clamp01((geo[m.schaal] - lo) / (hi - lo)); inv = m.inv[0] + f * (m.inv[1] - m.inv[0]); bes = m.bes[0] + f * (m.bes[1] - m.bes[0]); }
+    Object.assign(r, { inv: rond(inv, 50), bes: rond(bes, 10) });
     r.rend = Math.round(r.bes / r.inv * 100);
     return r;
   });
@@ -388,7 +409,9 @@ function maakRapport(w) {
   const foto = w.rd ? `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Actueel_orthoHR&STYLES=&CRS=EPSG:28992&BBOX=${w.rd[0] - 30},${w.rd[1] - 30},${w.rd[0] + 30},${w.rd[1] + 30}&WIDTH=360&HEIGHT=360&FORMAT=image/jpeg` : '';
   const labelKleur = w.label ? (CONFIG.leenruimte.find(r => r.labels.includes(w.label)) || {}).kleur : '#999';
 
-  const tabel = rijen.map(r => `<tr class="${r.status}"><td>${esc(r.naam)}</td><td class="ic">${ICOON[r.status]}</td>
+  const noten = [];
+  rijen.forEach(r => { if (r.status === 'mogelijk' && r.noot) { noten.push(r.noot); r.nootNr = noten.length; } });
+  const tabel = rijen.map(r => `<tr class="${r.status}"><td>${esc(r.naam)}${r.nootNr ? `<sup>${r.nootNr}</sup>` : ''}</td><td class="ic">${ICOON[r.status]}</td>
     <td>${r.status === 'mogelijk' ? r.rend + '%' : '—'}</td><td>${r.status === 'mogelijk' ? eur.format(r.bes) : '—'}</td><td>${r.status === 'mogelijk' ? eur.format(r.inv) : '—'}</td></tr>`).join('');
 
   const leen = CONFIG.leenruimte.map(r => `<tr${w.label && r.labels.includes(w.label) ? ' class="actief"' : ''}><td><span class="pijl" style="background:${r.kleur}">${r.labels.join('&nbsp;&nbsp;&nbsp;')}</span></td><td>${eur.format(r.ebv)}</td><td>${eur.format(r.koop)}</td></tr>`).join('');
@@ -427,7 +450,7 @@ footer .mid{text-align:center}footer img{height:9mm}
 .lbl{display:inline-block;color:#fff;font-weight:700;padding:1mm 3mm;border-radius:1mm;font-size:11pt}
 table.m{width:100%;border-collapse:collapse;font-size:10pt;margin:3mm 0 2mm}
 table.m th{text-align:left;font-weight:500;border-bottom:1.5px solid #1d1d1b;padding:2mm 1.5mm}
-table.m td{border-bottom:1px solid #ddd;padding:2.1mm 1.5mm}
+table.m td{border-bottom:1px solid #ddd;padding:1.8mm 1.5mm}
 table.m td.ic{width:9mm}table.m tr.aanwezig td,table.m tr.niet td{color:#777}
 .legenda{display:flex;gap:7mm;font-size:8.5pt;color:#555;margin:2mm 0 4mm}.legenda span{display:flex;align-items:center;gap:1.5mm}
 .noot{font-size:8.5pt;color:#555}
@@ -440,6 +463,17 @@ table.l tr.actief td{background:#e3f0c4;font-weight:700}
 .pijl{display:inline-block;color:#fff;font-weight:700;padding:2mm 4mm;width:48mm;clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%)}
 ul{margin:1mm 0 3mm;padding-left:6mm}
 .disc{font-size:7.8pt;color:#666;line-height:1.4;margin-top:4mm}
+.p-woning .sub{margin-bottom:4mm}
+.p-woning .woonblok{grid-template-columns:30mm 1fr 1fr;padding:4mm;margin-bottom:3mm;font-size:9pt}
+.p-woning .woonblok img{width:30mm;height:30mm}
+.p-woning .woonblok p{font-size:7.8pt!important;margin:2mm 0 0!important;line-height:1.35}
+.p-woning>p:not(.sub){font-size:9.5pt;margin-bottom:2mm}
+.p-woning table.m{font-size:9pt;margin:1mm 0}
+.p-woning table.m th{padding:1.5mm}
+.p-woning table.m td{padding:1.25mm 1.5mm}
+.p-woning .legenda{margin:1.5mm 0 2mm}
+.p-woning p.noot{font-size:7.6pt;line-height:1.4}
+.p-woning h3{margin:3mm 0 1mm;font-size:10.5pt}
 @media (max-width:600px){.balk-adres{display:none}}
 @media print{body{background:#fff}.balk{display:none}.pagina{margin:0;box-shadow:none;zoom:1!important}}
 </style></head><body>
@@ -483,7 +517,7 @@ ${voet(1)}</section>
 <p>Behalve via je hypotheek zijn er ook groene leningen waarmee je tegen gunstige voorwaarden kunt investeren (zie pagina 4). Houd daarnaast rekening met de warmteplannen van je gemeente voor jouw wijk.</p>
 ${voet(2)}</section>
 
-<section class="pagina">
+<section class="pagina p-woning">
 <h1>De woning</h1><p class="sub">Welke stappen zet jij met een extra budget?</p>
 <div class="woonblok">
  ${foto ? `<img src="${foto}" alt="Luchtfoto van de woning">` : '<div></div>'}
@@ -497,8 +531,9 @@ ${voet(2)}</section>
 <p>Hieronder zie je welke maatregelen voor deze woning het meest zinvol lijken, op basis van de bouwregels uit de bouwperiode. Je ziet ook wat waarschijnlijk al aanwezig is of niet kán. De bedragen zijn een indicatie en afgestemd op de grootte en het type van de woning.</p>
 <table class="m"><thead><tr><th>Maatregel</th><th></th><th>Rendement</th><th>Besparing p.j.</th><th>Investering (incl. btw)</th></tr></thead><tbody>${tabel}</tbody></table>
 <div class="legenda"><span>${ICOON.mogelijk} Waarschijnlijk mogelijk</span><span>${ICOON.aanwezig} Waarschijnlijk aanwezig</span><span>${ICOON.niet} Waarschijnlijk niet mogelijk</span></div>
+${noten.length ? `<p class="noot" style="margin:0 0 2mm">${noten.map((n, i) => `<sup>${i + 1}</sup> ${esc(n)}`).join('<br>')}</p>` : ''}
 <h3>Rendement en toelichting</h3>
-<p class="noot">Rendement = geschatte besparing per jaar gedeeld door de investering. Is dit percentage hoger dan de rente die je over een lening betaalt, dan houd je per saldo geld over. Besparingen van verschillende maatregelen zijn niet zonder meer bij elkaar op te tellen: na isoleren bespaart een warmtepomp bijvoorbeeld minder. Subsidies (zoals ISDE) zijn niet afgetrokken. Bij zonnepanelen geldt dat de salderingsregeling per 1 januari 2027 vervalt; de opbrengst hangt af van eigen verbruik en terugleververgoeding. Werkelijke kosten en besparingen hangen af van de staat van de woning, eerdere verbouwingen, je energiecontract en je verbruik.</p>
+<p class="noot">Rendement = geschatte besparing per jaar gedeeld door de investering. Bedragen zijn gemiddelden per woningtype volgens ${esc(CONFIG.bronBedragen)}, inclusief btw en installatie, vóór aftrek van subsidie (zoals ISDE). Besparingen zijn berekend met een gasprijs van € ${String(CONFIG.gasprijs).replace('.', ',')}/m³ (verwachting 2026-2040) en zijn niet zonder meer bij elkaar op te tellen: na isoleren bespaart een warmtepomp bijvoorbeeld minder. Werkelijke kosten en besparingen hangen af van de staat van de woning, eerdere verbouwingen, je energiecontract en je verbruik.</p>
 ${voet(3)}</section>
 
 <section class="pagina">
