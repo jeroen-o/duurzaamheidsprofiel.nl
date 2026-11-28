@@ -186,6 +186,11 @@ const CONFIG = {
   schaal: { woning: [100, 180] },
   panelen: { min: 4, max: 12, perM2Dak: 0.12 },
 
+  // Gemiddelde energierekening per verwarmingssysteem in 2031 (Rijksoverheid, onderzoek TNO)
+  energierekening2031: { bron: 'Rijksoverheid.nl (onderzoek TNO)', rijen: [
+    { naam: 'Standaard cv-ketel', bedrag: 2740 }, { naam: 'Warmtenet', bedrag: 2520 },
+    { naam: 'Hybride warmtepomp', bedrag: 2310 }, { naam: 'Elektrische warmtepomp', bedrag: 1030 } ] },
+
   // Extra leenruimte boven de inkomensnorm per energielabel (uit het bestaande rapport — TE VERIFIËREN met de actuele regeling).
   leenruimte: [
     { labels: ['E', 'F', 'G'],   kleur: '#e52421', ebv: 20000, koop: 0 },
@@ -408,6 +413,15 @@ function maakRapport(w) {
   const omslagAdviseur = A.actief ? `<div class="omslag-adv">${A.logo ? `<img src="${esc(A.logo)}" alt="">` : ''}<div><span>Aangeboden door</span><strong>${esc(A.kantoor || A.naam)}</strong>${A.kantoor && A.naam ? `<em>${esc(A.naam)}</em>` : ''}</div></div>` : '';
   const foto = w.rd ? `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Actueel_orthoHR&STYLES=&CRS=EPSG:28992&BBOX=${w.rd[0] - 30},${w.rd[1] - 30},${w.rd[0] + 30},${w.rd[1] + 30}&WIDTH=360&HEIGHT=360&FORMAT=image/jpeg` : '';
   const labelKleur = w.label ? (CONFIG.leenruimte.find(r => r.labels.includes(w.label)) || {}).kleur : '#999';
+  // Labelbalk G–A (klassen en grenzen in kWh/m² zoals op het energielabel vanaf 2026)
+  const KLASSEN = [['G', '#e2343c', ''], ['F', '#ef7d3a', '380'], ['E', '#fbbc3a', '335'], ['D', '#f3e43a', '290'], ['C', '#c8d940', '250'], ['B', '#5cb54b', '190'], ['A', '#1f9a4c', '160']];
+  const hoofdklasse = w.label ? w.label.charAt(0) : '';
+  const labelBalk = `<div class="lbalk">${KLASSEN.map(([k, c, g]) => `<div class="lseg${k === hoofdklasse ? ' actief' : ''}" style="background:${c}"><span>${k}${k === 'A' && w.label && w.label.length > 1 && hoofdklasse === 'A' ? '<small>' + esc(w.label.slice(1)) + '</small>' : ''}</span><em>${g}</em></div>`).join('')}</div>`;
+  // Isolatie per onderdeel uit de statusmatrix (dak=0, spouw=1, vloer=2, glas=3)
+  const isoTekst = (code, onderdeel) => code === 'A' ? ['ok', 'waarschijnlijk geïsoleerd'] : code === 'N' ? ['nvt', onderdeel === 'Gevels' ? 'geen spouwmuur' : 'niet mogelijk'] : ['beter', 'verbetering mogelijk'];
+  const isoRij = [['Gevels', 1], ['Daken', 0], ['Vloeren', 2], ['Ramen', 3]].map(([n, i]) => { const [k, t] = isoTekst(per.s[i], n); return `<div class="iso ${k}"><strong>${n}</strong><span>${t}</span></div>`; }).join('');
+  const rekMax = Math.max(...CONFIG.energierekening2031.rijen.map(r => r.bedrag));
+  const rekening = CONFIG.energierekening2031.rijen.map(r => `<div class="rek"><span class="rn">${esc(r.naam)}</span><span class="rb"><i style="width:${Math.round(r.bedrag / rekMax * 100)}%"></i></span><span class="rv">${eur.format(r.bedrag)}</span></div>`).join('');
 
   const noten = [];
   rijen.forEach(r => { if (r.status === 'mogelijk' && r.noot) { noten.push(r.noot); r.nootNr = noten.length; } });
@@ -464,6 +478,19 @@ table.l tr.actief td{background:#e3f0c4;font-weight:700}
 ul{margin:1mm 0 3mm;padding-left:6mm}
 .disc{font-size:7.8pt;color:#666;line-height:1.4;margin-top:4mm}
 .p-woning .sub{margin-bottom:4mm}
+.lbalk{display:flex;margin-top:2.5mm;height:7mm}
+.lseg{flex:1;position:relative;color:#fff;font-weight:700;font-size:9pt;display:flex;align-items:center;justify-content:center;opacity:.45}
+.lseg.actief{opacity:1;outline:1.5px solid #1d1d1b;z-index:1}
+.lseg small{font-size:6pt;vertical-align:super}
+.lseg em{position:absolute;left:0;bottom:-3.4mm;font-style:normal;font-weight:400;font-size:6pt;color:#555}
+.isorij{display:grid;grid-template-columns:34mm repeat(4,1fr);gap:2mm;margin:4mm 0 3mm;font-size:8.5pt}
+.isokop{font-weight:500;line-height:1.25}.isokop span{font-weight:400;font-size:7pt;color:#666}
+.iso{border-radius:2mm;padding:1.6mm 2mm;line-height:1.25;background:#eef3f6}
+.iso strong{display:block;font-weight:500}.iso span{font-size:7.5pt}
+.iso.ok{background:#e3f0c4}.iso.beter{background:#fdecc8}.iso.nvt{background:#eee;color:#777}
+.rek{display:grid;grid-template-columns:45mm 1fr 22mm;align-items:center;gap:3mm;margin:1.6mm 0;font-size:9.5pt}
+.rb{height:4mm;background:#e6eadf;border-radius:1mm;overflow:hidden}.rb i{display:block;height:100%;background:#8DB124}
+.rv{text-align:right;font-weight:500}
 .p-woning .woonblok{grid-template-columns:30mm 1fr 1fr;padding:4mm;margin-bottom:3mm;font-size:9pt}
 .p-woning .woonblok img{width:30mm;height:30mm}
 .p-woning .woonblok p{font-size:7.8pt!important;margin:2mm 0 0!important;line-height:1.35}
@@ -526,9 +553,11 @@ ${voet(2)}</section>
   <div class="k">Woonoppervlakte</div><div class="v">${esc(w.oppervlakte || 'onbekend')} m²</div>
   <div class="k">Type woning</div><div class="v">${esc(TYPENAAM[w.woningtype])}</div></div>
  <div><div class="k" style="margin-top:0">${w.labelIndicatief ? 'Indicatief energielabel' : 'Energielabel'}</div><div><span class="lbl" style="background:${labelKleur}">${esc(w.label || 'onbekend')}</span></div>
-  <p style="font-size:8.5pt;margin-top:3mm">${w.labelIndicatief ? 'Dit is geen officieel energielabel, maar een indicatie op basis van het bouwjaar en de bouwregels uit die periode. ' : ''}Het energielabel loopt van A++++ (zeer zuinig) tot G (zeer hoog verbruik). Controleer het geregistreerde label op <strong>ep-online.nl</strong>.</p></div>
+  ${labelBalk}
+  <p style="font-size:8.5pt;margin-top:5.5mm!important">${w.labelIndicatief ? 'Geen officieel energielabel, maar een indicatie op basis van het bouwjaar. ' : ''}Grenzen in kWh/m² per jaar (energie uit fossiele brandstoffen). Controleer het geregistreerde label op <strong>ep-online.nl</strong>.</p></div>
 </div>
-<p>Hieronder zie je welke maatregelen voor deze woning het meest zinvol lijken, op basis van de bouwregels uit de bouwperiode. Je ziet ook wat waarschijnlijk al aanwezig is of niet kán. De bedragen zijn een indicatie en afgestemd op de grootte en het type van de woning.</p>
+<div class="isorij"><div class="isokop">Isolatie van de woning<br><span>indicatie op basis van de bouwperiode</span></div>${isoRij}</div>
+<p>Hieronder zie je welke maatregelen voor deze woning het meest zinvol lijken. De bedragen zijn een indicatie per woningtype.</p>
 <table class="m"><thead><tr><th>Maatregel</th><th></th><th>Rendement</th><th>Besparing p.j.</th><th>Investering (incl. btw)</th></tr></thead><tbody>${tabel}</tbody></table>
 <div class="legenda"><span>${ICOON.mogelijk} Waarschijnlijk mogelijk</span><span>${ICOON.aanwezig} Waarschijnlijk aanwezig</span><span>${ICOON.niet} Waarschijnlijk niet mogelijk</span></div>
 ${noten.length ? `<p class="noot" style="margin:0 0 2mm">${noten.map((n, i) => `<sup>${i + 1}</sup> ${esc(n)}`).join('<br>')}</p>` : ''}
@@ -545,6 +574,12 @@ ${voet(3)}</section>
 <p>Diverse gemeenten bieden een Duurzaamheidslening aan, vaak via het Stimuleringsfonds Volkshuisvesting (SVn), tegen een vaste, lage rente. Of jouw gemeente deze lening aanbiedt en tegen welke voorwaarden, verschilt per gemeente.</p>
 <h3>Groene leningen bij banken</h3>
 <p>Ook bij diverse banken kun je terecht voor een groene lening, op voorwaarde dat je investeert in energiebesparende maatregelen. Bedragen, looptijden, rentetarieven en voorwaarden verschillen per aanbieder. Vraag je adviseur wat in jouw situatie mogelijk en verstandig is.</p>
+<div class="kader">
+<h3 style="margin-top:0">Energierekening in 2031</h3>
+<p>De gemiddelde energierekening stijgt de komende jaren, onder meer door hogere netbeheerkosten, het einde van de salderingsregeling en hogere belasting op aardgas. Hoe hoog de rekening is, hangt sterk af van de isolatie en het verwarmingssysteem. Gemiddelde jaarlijkse energiekosten in 2031:</p>
+${rekening}
+<p class="noot" style="margin-top:2mm">Bron: ${esc(CONFIG.energierekening2031.bron)}. Gemiddelden voor alle woningen per verwarmingssysteem; geen voorspelling voor deze woning.</p>
+</div>
 ${voet(4)}</section>
 
 <section class="pagina">
@@ -557,6 +592,8 @@ ${voet(4)}</section>
 <p>Ook voor een warmtepomp of zonneboiler kun je ISDE-subsidie krijgen. Het bedrag hangt af van het type en het vermogen. Een hybride warmtepomp krijgt een lagere subsidie dan een volledig elektrische warmtepomp.</p>
 <h3>Verlaagd btw-tarief op isolatiewerk</h3>
 <p>Voor woningen ouder dan 2 jaar geldt op het arbeidsloon voor vloer-, gevel- en dakisolatie en isolatieglas een btw-tarief van 9%. Op de materialen blijft 21% btw van toepassing. Bij gemengde werkzaamheden splitst de aannemer de factuur.</p>
+<h3>In welke volgorde pak je het aan?</h3>
+<p>Begin met het beperken van warmteverlies: kieren dichten en isoleren. Zorg daarna voor goede ventilatie. Een goed geïsoleerd huis kun je vervolgens zuinig verwarmen, bijvoorbeeld met een (hybride) warmtepomp, en tot slot zelf energie opwekken met zonnepanelen. Een stappenplan voor jouw woning vind je op <strong>verbeterjehuis.nl</strong>.</p>
 ${voet(5)}</section>
 
 <section class="pagina">
