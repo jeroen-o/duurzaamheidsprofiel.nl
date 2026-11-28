@@ -191,16 +191,19 @@ const CONFIG = {
     { naam: 'Standaard cv-ketel', bedrag: 2740 }, { naam: 'Warmtenet', bedrag: 2520 },
     { naam: 'Hybride warmtepomp', bedrag: 2310 }, { naam: 'Elektrische warmtepomp', bedrag: 1030 } ] },
 
-  // Extra leenruimte boven de inkomensnorm per energielabel (uit het bestaande rapport — TE VERIFIËREN met de actuele regeling).
+  // Extra leenruimte boven de inkomensnorm per energielabel, regels 2027 (bron: Consumentenbond, nov 2026).
   leenruimte: [
     { labels: ['E', 'F', 'G'],   kleur: '#e52421', ebv: 20000, koop: 0 },
     { labels: ['C', 'D'],        kleur: '#f39200', ebv: 15000, koop: 5000 },
     { labels: ['A', 'B'],        kleur: '#e4d500', ebv: 10000, koop: 10000 },
     { labels: ['A+', 'A++'],     kleur: '#3fae49', ebv: 10000, koop: 20000 },
     { labels: ['A+++'],          kleur: '#3fae49', ebv: 0,     koop: 25000 },
-    { labels: ['A++++'],         kleur: '#3fae49', ebv: 0,     koop: 40000 }
+    { labels: ['A++++'],         kleur: '#3fae49', ebv: 0,     koop: 30000 },
+    { labels: [], naam: 'A++++ met garantie*', kleur: '#3fae49', ebv: 0, koop: 40000 }
   ],
-  leenruimteNoot: 'Er is geen extra ruimte meer voor A++++ woningen met een energieprestatiegarantie.',
+  leenruimteNoot: 'Met een energieprestatiegarantie. Normen voor 2027; ze gelden voor een bindend hypotheekaanbod vanaf 1 januari 2027. Bron: Consumentenbond.',
+  // Nieuw in 2027 bij een hypotheek met NHG (bron: NHG, Voorwaarden en normen 2027)
+  nhg2027: { grens: 500000, grensEbv: 530000, ebbStandaard: 20000 },
 
   teksten: {
     appartement: 'Volgens onze gegevens is deze woning onderdeel van een appartementencomplex en/of een vereniging van eigenaren (VvE). Voor dit type woningen kunnen we helaas geen Duurzaamheidsprofiel afgeven. Je kunt een duurzaamheidsadviseur inschakelen voor een passend rapport. Stuur voor meer informatie een e-mail naar info@duurzaamheidsprofiel.nl.',
@@ -428,7 +431,7 @@ function maakRapport(w) {
   const tabel = rijen.map(r => `<tr class="${r.status}"><td>${esc(r.naam)}${r.nootNr ? `<sup>${r.nootNr}</sup>` : ''}</td><td class="ic">${ICOON[r.status]}</td>
     <td>${r.status === 'mogelijk' ? r.rend + '%' : '—'}</td><td>${r.status === 'mogelijk' ? eur.format(r.bes) : '—'}</td><td>${r.status === 'mogelijk' ? eur.format(r.inv) : '—'}</td></tr>`).join('');
 
-  const leen = CONFIG.leenruimte.map(r => `<tr${w.label && r.labels.includes(w.label) ? ' class="actief"' : ''}><td><span class="pijl" style="background:${r.kleur}">${r.labels.join('&nbsp;&nbsp;&nbsp;')}</span></td><td>${eur.format(r.ebv)}</td><td>${eur.format(r.koop)}</td></tr>`).join('');
+  const leen = CONFIG.leenruimte.map(r => `<tr${w.label && r.labels.includes(w.label) ? ' class="actief"' : ''}><td><span class="pijl" style="background:${r.kleur}">${r.naam ? esc(r.naam) : r.labels.join('&nbsp;&nbsp;&nbsp;')}</span></td><td>${eur.format(r.ebv)}</td><td>${eur.format(r.koop)}</td></tr>`).join('');
 
   return `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Duurzaamheidsprofiel ${a1} ${a2}</title><base href="${basis}">
 <style>
@@ -540,8 +543,15 @@ ${voet(1)}</section>
  <div><h3>Extra lenen bij aankoop</h3><p>Een gunstig energielabel betekent lagere energiekosten. Daarom kun je bij aankoop van een energiezuinige woning extra lenen. Dat varieert van niets extra voor de labels E, F en G tot ${eur.format(Math.max(...CONFIG.leenruimte.map(r => r.koop)))} voor de zuinigste woningen; zie de tabel op pagina 6.</p></div>
  <div><h3>Geen verhuisplannen?</h3><p>Extra ruimte voor verduurzamen is vooral praktisch bij een nieuwe hypotheek. Je huidige hypotheek kan ook ruimte bieden voor een aanvullende financiering van energiebesparende voorzieningen. Vraag je adviseur wat er bij jouw geldverstrekker mogelijk is.</p></div>
 </div>
-<h3>Plannen van je gemeente</h3>
-<p>Behalve via je hypotheek zijn er ook groene leningen waarmee je tegen gunstige voorwaarden kunt investeren (zie pagina 4). Houd daarnaast rekening met de warmteplannen van je gemeente voor jouw wijk.</p>
+<div class="kader" style="margin-top:4mm">
+<h3 style="margin-top:0">Nieuw in 2027: verduurzamen standaard bij een hypotheek met NHG</h3>
+<ul style="margin-bottom:0">
+<li>Koop je met NHG een grondgebonden woning (geen appartement) met energielabel E, F of G? Dan wordt standaard ${eur.format(CONFIG.nhg2027.ebbStandaard)} extra meegefinancierd voor energiebesparende maatregelen, in een bouwdepot. Je kiest zelf welke maatregelen je neemt, binnen twee jaar. Wat je niet gebruikt, wordt afgelost. Wil je het niet, dan teken je een verklaring.</li>
+<li>De NHG-grens stijgt naar ${eur.format(CONFIG.nhg2027.grens)}, en naar ${eur.format(CONFIG.nhg2027.grensEbv)} als je het extra bedrag aan energiebesparing besteedt.</li>
+<li>Heeft de woning een hoog funderingsrisico (inschatting D of E in het taxatierapport)? Dan is een verkennend funderingsonderzoek verplicht en telt de bank de verwachte herstelkosten mee. Je kunt dan mogelijk minder lenen.</li>
+</ul>
+<p class="noot" style="margin:1.5mm 0 0">Geldt voor een bindend hypotheekaanbod vanaf 1 januari 2027. Bron: NHG, Voorwaarden en normen 2027.</p>
+</div>
 ${voet(2)}</section>
 
 <section class="pagina p-woning">
@@ -592,6 +602,8 @@ ${voet(4)}</section>
 <p>Ook voor een warmtepomp of zonneboiler kun je ISDE-subsidie krijgen. Het bedrag hangt af van het type en het vermogen. Een hybride warmtepomp krijgt een lagere subsidie dan een volledig elektrische warmtepomp.</p>
 <h3>Verlaagd btw-tarief op isolatiewerk</h3>
 <p>Voor woningen ouder dan 2 jaar geldt op het arbeidsloon voor vloer-, gevel- en dakisolatie en isolatieglas een btw-tarief van 9%. Op de materialen blijft 21% btw van toepassing. Bij gemengde werkzaamheden splitst de aannemer de factuur.</p>
+<h3>Plannen van je gemeente</h3>
+<p>Houd rekening met de warmteplannen van je gemeente voor jouw wijk, bijvoorbeeld als er een warmtenet komt. Behalve via je hypotheek kun je ook investeren met een groene lening (zie pagina 4).</p>
 <h3>In welke volgorde pak je het aan?</h3>
 <p>Begin met het beperken van warmteverlies: kieren dichten en isoleren. Zorg daarna voor goede ventilatie. Een goed geïsoleerd huis kun je vervolgens zuinig verwarmen, bijvoorbeeld met een (hybride) warmtepomp, en tot slot zelf energie opwekken met zonnepanelen. Een stappenplan voor jouw woning vind je op <strong>verbeterjehuis.nl</strong>.</p>
 ${voet(5)}</section>
@@ -601,6 +613,7 @@ ${voet(5)}</section>
 <p>Hieronder zie je hoeveel je extra kunt lenen boven de inkomensnorm, afhankelijk van het energielabel. Voor verduurzaming is er meer ruimte bij een ongunstiger label. Bij aankoop kun je meer lenen naarmate de woning zuiniger is. De bovengrens blijft 106% van de marktwaarde.${w.label ? (w.labelIndicatief ? ' De rij die past bij het indicatieve label van deze woning is gemarkeerd; voor de financiering telt het geregistreerde label.' : ' De rij van deze woning is gemarkeerd.') : ''}</p>
 <table class="l"><thead><tr><th style="text-align:left">Energielabel woning</th><th>Extra bedrag voor<br>energiebesparende maatregelen</th><th>Extra bedrag voor aankoop t.o.v.<br>een woning met label E, F of G</th></tr></thead><tbody>${leen}</tbody></table>
 <p class="noot" style="text-align:center">* ${esc(CONFIG.leenruimteNoot)}</p>
+${['E', 'F', 'G'].includes(hoofdklasse) && w.woningtype ? `<p class="noot" style="text-align:center;color:#1d1d1b"><strong>Voor deze woning:</strong> bij aankoop met NHG wordt vanaf 2027 standaard ${eur.format(CONFIG.nhg2027.ebbStandaard)} extra meegefinancierd voor verduurzaming (zie pagina 2).</p>` : ''}
 <div class="kader">
 <h3 style="margin-top:0">VvE? Zo pak je verduurzaming samen aan</h3>
 <p>Voor een appartement dat onderdeel is van een VvE geven we geen Duurzaamheidsprofiel af. Sommige maatregelen kun je zelf nemen, maar de grotere klussen pak je samen aan. Breng als vereniging eerst in kaart welke maatregelen mogelijk zijn en regel daarna de financiering. Een procesbegeleider kan helpen een duurzame verbouwing te organiseren. Een VvE kan financieren uit het reservefonds, met een Energiebespaarlening (zie pagina 4) of met subsidie, zoals de SVVE-regeling voor isolatie en procesbegeleiding.</p>

@@ -68,4 +68,6 @@ Darthuizerberg 1, Amersfoort ("Hoekhuis", label B, 197 m²) kreeg ook een volled
 - Het woningtype wordt herkend uit aangrenzende woonpanden: tussenwoning, hoekwoning, 2-onder-1-kap of vrijstaand.
 - Appartementen (meer dan 1 verblijfsobject in het pand) en zakelijke panden (geen woonfunctie) krijgen de melding uit de database.
 - Alle tekstfouten en AFM-claims uit dit document zijn aangepast.
-- De leennormtabel staat nog op de waarden uit het oude rapport: **te verifiëren**.
+- Leennormtabel bijgewerkt naar de normen 2027 (Consumentenbond, nov 2026): A++++ is € 30.000 extra bij aankoop, A++++ met energieprestatiegarantie € 40.000. Het oude rapport noemde € 40.000 voor A++++, met een onjuiste voetnoot.
+- Blok "Nieuw in 2027" toegevoegd (NHG, Voorwaarden en normen 2027): standaard € 20.000 voor verduurzamen bij label E/F/G, NHG-grens € 500.000 / € 530.000, en funderingsrisico.
+- Kosten en besparingen per woningtype volgens Milieu Centraal (nov 2026).
